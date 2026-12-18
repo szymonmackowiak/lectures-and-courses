@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Laboratorium sieci Hopfielda</title>
+<meta name="claude:search" content="Interaktywne laboratorium sieci Hopfielda do zajęć ze studentami. Rysuje się wzorce na siatce pikseli, zapamiętuje je w sieci, zaszumia stan i obserwuje odtwarzanie, energię, nakładanie się ze wzorcami i macierz wag. Zakładka eksperymentów mierzy pojemność, baseny przyciągania, katastrofę zapominania i odporność na uszkodzenia, a instrukcja zawiera zadania do sprawozdania. Symulator pamięci asocjacyjnej w przeglądarce.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1217);--ink:light-dark(#10131a,#e6e9ef);--mut:light-dark(#596070,#9aa2b2);--line:light-dark(#dde1e8,#2a303b);--pane:light-dark(#f4f6f9,#171b22);--red:light-dark(#c1121f,#ff5c66);--blue:light-dark(#0b4f8a,#62aef0);--on:light-dark(#0b2f55,#bfe0ff);--off:light-dark(#ffffff,#0f1217)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Literata,Georgia,serif;overflow-x:clip}
+h1,h2,h3{line-height:1.1;font-weight:700}
+h2{font-size:23px;margin:0 0 10px}h3{font-size:17px;margin:20px 0 8px}
+p{margin:0 0 10px}
+.mut{color:var(--mut);font-size:14px}
+button,select,input[type=number],input[type=text],textarea{font:inherit;font-size:16px;min-height:44px;padding:6px 12px;border:1px solid var(--line);background:var(--pane);color:var(--ink);border-radius:6px}
+button{cursor:pointer;font-weight:600}button.pri{background:var(--blue);color:var(--bg);border-color:var(--blue)}button:disabled{opacity:.5}
+input[type=number]{width:6.5em}input[type=range]{width:150px;accent-color:var(--blue);min-height:44px}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+label{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;align-items:center}
+.scroll,pre{overflow-x:auto}
+table{border-collapse:collapse;font-size:14px;width:100%}th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th{font-weight:600;color:var(--mut)}
+textarea{width:100%;min-height:120px;font-size:13px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{padding:22px max(4vw,16px) 0;border-bottom:1px solid var(--line);background:var(--bg)}
+h1{font-size:clamp(32px,4.4vw,48px);margin:0 0 6px;line-height:1.05}
+.sub{color:var(--mut);max-width:70ch;margin:0}
+nav{display:flex;flex-wrap:wrap;gap:2px;margin-top:14px}
+nav a{padding:11px 16px;text-decoration:none;color:var(--mut);border-bottom:3px solid transparent;font-weight:600}
+nav a[aria-current]{color:var(--ink);border-color:var(--red)}
+</style>
+<header>
+<h1>Laboratorium sieci Hopfielda</h1>
+<p class="sub">Pamięć asocjacyjna, energia, pojemność i katastrofa zapominania — badane na żywo w przeglądarce.</p>
+<nav>
+<a href="#laboratorium">Laboratorium</a>
+<a href="#eksperymenty">Eksperymenty</a>
+<a href="#zadania">Zadania i sprawozdanie</a>
+<a href="#teoria">Teoria</a>
+</nav>
+</header>
+
+<style>
+.tab{padding:22px max(4vw,16px) 56px;max-width:1440px;margin:0 auto}
+.lab{display:grid;gap:28px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:780px){.lab{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#c3{grid-column:1/-1}}
+@media(min-width:1200px){.lab{grid-template-columns:minmax(0,.95fr) minmax(0,1.1fr) minmax(0,1fr)}#c3{grid-column:auto}}
+canvas.grid{width:100%;max-width:280px;aspect-ratio:1;display:block;touch-action:none;border:1px solid var(--line);cursor:crosshair}
+canvas.big{max-width:460px}
+canvas.chart{width:100%;height:220px;display:block}
+#mem{display:flex;flex-wrap:wrap;gap:10px}
+.th{display:grid;grid-template-columns:56px auto;gap:2px 6px;align-items:center;padding:6px;border:1px solid var(--line);border-radius:6px;background:var(--pane)}
+.th canvas{width:56px;height:56px;grid-row:span 2;cursor:pointer;border:1px solid var(--line)}
+.th span{font-weight:600;font-size:14px}
+.th div{display:flex;gap:4px}.th button{min-height:32px;min-width:32px;padding:0 8px;font-size:15px}
+.info{font-size:15px;background:var(--pane);padding:10px 12px;border-radius:6px}
+.read{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px 14px;margin:12px 0;font-size:15px}
+.read div{border-top:1px solid var(--line);padding-top:4px}.read b{display:block;font-size:19px}
+#status{font-size:18px;font-weight:600;margin-top:10px}
+.bar{display:grid;grid-template-columns:3em minmax(0,1fr) 3.4em;gap:8px;align-items:center;font-size:14px;margin:3px 0}
+.trk{position:relative;height:16px;background:var(--pane);border-radius:3px}.trk::after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;border-left:1px solid var(--mut)}
+.trk i{position:absolute;top:0;bottom:0;border-radius:3px}
+.bar b{text-align:right;font-weight:600}
+#note{min-height:1.5em;color:var(--red);font-size:14px}
+.logbox{margin-top:36px;border-top:2px solid var(--ink);padding-top:16px}
+</style>
+<main id="t-laboratorium" class="tab">
+<div class="lab">
+<section id="c1">
+<h2>Wzorce do zapamiętania</h2>
+<div class="btns"><label for="L">Rozmiar siatki <select id="L" class="lsel"></select></label></div>
+<p class="mut">Edytor — klikaj lub przeciągaj, aby rysować.</p>
+<canvas id="ed" class="grid"></canvas>
+<div class="btns">
+<button id="edClr">Wyczyść</button><button id="edInv">Odwróć</button><button id="edRnd">Losowy</button>
+<label for="dens">gęstość <input id="dens" type="range" min="0.1" max="0.9" step="0.05" value="0.5"> <span id="densv">0,50</span></label>
+</div>
+<div class="btns"><label for="ch">znak <input id="ch" type="text" maxlength="1" value="A" style="width:3.2em"></label><button id="edCh">Wstaw znak</button><button class="pri" id="edAdd">Dodaj do pamięci</button></div>
+<div class="btns"><button id="qLet">+ litery A B C</button><button id="qDig">+ cyfry 0–4</button><button id="qRnd">+ 5 losowych</button><button id="memClr">Wyczyść pamięć</button></div>
+<h3>Pamięć sieci</h3>
+<p class="info" id="info"></p>
+<div id="mem"></div>
+<p class="mut" id="corr"></p>
+<h3>Uczenie i uszkodzenia</h3>
+<div class="btns"><label for="rule">reguła <select id="rule" class="rsel"></select></label><label for="lam">λ <input id="lam" type="number" min="0.5" max="1" step="0.01" value="0.9"></label></div>
+<div class="btns"><label for="dmg">usunięte synapsy <input id="dmg" type="range" min="0" max="90" step="5" value="0"> <span id="dmgv">0%</span></label><button id="remask">Nowe losowanie</button></div>
+</section>
+
+<section id="c2">
+<h2>Stan sieci</h2>
+<canvas id="st" class="grid big"></canvas>
+<p id="status">gotowy</p>
+<div class="read" id="read"></div>
+<h3>Stan początkowy</h3>
+<div class="btns"><label for="psel">wzorzec <select id="psel"></select></label><button id="ld">Wczytaj</button></div>
+<div class="btns"><label for="nz">szum <input id="nz" type="range" min="0" max="100" step="5" value="25"> <span id="nzv">25%</span></label><button id="ldNz" class="pri">Wczytaj i zaszum</button><button id="doNz">Zaszum obecny</button></div>
+<div class="btns"><button id="half">Zasłoń dolną połowę</button><button id="rs">Losowy stan</button><button id="sInv">Odwróć stan</button><button id="mix">Mieszanina #1+#2+#3</button></div>
+<h3>Dynamika</h3>
+<div class="btns"><label for="mode">tryb <select id="mode"><option value="async">asynchroniczny</option><option value="sync">synchroniczny</option></select></label>
+<label for="T">temperatura T <input id="T" type="range" min="0" max="1.5" step="0.05" value="0"> <span id="Tv">0</span></label></div>
+<div class="btns"><label for="speed">tempo <input id="speed" type="range" min="1" max="200" step="1" value="8"></label></div>
+<div class="btns"><button id="b1">1 neuron</button><button id="bS">1 krok</button><button id="bRun" class="pri">Start</button><button id="bLog">Zapisz pomiar</button></div>
+<p id="note"></p>
+</section>
+
+<section id="c3">
+<h2>Obserwacje</h2>
+<h3>Energia na neuron, E/n</h3>
+<canvas id="ech" class="chart"></canvas>
+<h3>Nakładanie się stanu ze wzorcami, m<sub>μ</sub></h3>
+<div id="bars"></div>
+<h3>Macierz wag W</h3>
+<canvas id="wm" class="grid"></canvas>
+<p class="mut">Niebieski — wagi dodatnie, czerwony — ujemne; jasność ∝ |w<sub>ij</sub>|.</p>
+</section>
+</div>
+
+<section class="logbox">
+<h2>Dziennik pomiarów</h2>
+<p class="mut">Przycisk „Zapisz pomiar” dopisuje tu bieżący wynik. CSV ma średniki i przecinki dziesiętne — wklej go do arkusza.</p>
+<div class="scroll"><table id="logt"></table></div>
+<div class="btns"><button id="logCopy">Kopiuj dziennik (CSV)</button><button id="logClr">Wyczyść dziennik</button></div>
+<textarea id="logCsv" hidden readonly></textarea>
+</section>
+</main>
+
+<style>
+.exp{border-top:2px solid var(--ink);padding:18px 0 26px}
+.exp:first-of-type{border-top:0;padding-top:0}
+.prm{display:flex;flex-wrap:wrap;gap:10px 18px;margin:12px 0}
+.leg{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mut);margin:6px 0 14px}
+.leg i{display:inline-block;width:22px;height:4px;vertical-align:middle;margin-right:6px;border-radius:2px}
+progress{width:200px;height:12px;accent-color:var(--blue)}
+.two{display:grid;gap:20px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+#f_hm{width:100%;max-width:520px;aspect-ratio:1;display:block;border:1px solid var(--line)}
+</style>
+<main id="t-eksperymenty" class="tab" hidden>
+<p class="mut">Każdy eksperyment losuje nowe wzorce (piksele ±1 z prawdopodobieństwem ½), uczy sieć i bada odtwarzanie dynamiką asynchroniczną przy T = 0. „Odtworzony” znaczy: końcowe nakładanie m ≥ próg. Wyniki skopiuj do arkusza i dołącz wykresy do sprawozdania.</p>
+
+<section class="exp">
+<h2>E1. Pojemność sieci</h2>
+<p>Dla każdego P: losujemy P wzorców, startujemy z każdego (zaszumionego o q%) i sprawdzamy, czy sieć do niego wraca. Mierzymy też ułamek bitów niestabilnych już w samym wzorcu i porównujemy z teorią.</p>
+<div class="prm">
+<label for="c_L">siatka <select id="c_L" class="lsel"></select></label>
+<label for="c_pmax">P maks. <input id="c_pmax" type="number" value="30" min="1" max="150"></label>
+<label for="c_step">krok P <input id="c_step" type="number" value="1" min="1" max="20"></label>
+<label for="c_tr">prób <input id="c_tr" type="number" value="5" min="1" max="50"></label>
+<label for="c_q">szum q % <input id="c_q" type="number" value="0" min="0" max="50"></label>
+<label for="c_thr">próg m <input id="c_thr" type="number" value="0.95" min="0" max="1" step="0.01"></label>
+<label for="c_rule">reguła <select id="c_rule" class="rsel"></select></label>
+<label for="c_lam">λ <input id="c_lam" type="number" value="0.9" min="0.5" max="1" step="0.01"></label>
+<label for="c_d">usunięte synapsy % <input id="c_d" type="number" value="0" min="0" max="95"></label>
+</div>
+<div class="btns"><button class="pri" id="c_run">Uruchom</button><progress id="c_prog" value="0" max="1"></progress></div>
+<div class="two">
+<div><canvas id="c_ch1" class="chart"></canvas><p class="leg"><span><i style="background:var(--blue)"></i>odsetek odtworzonych</span><span><i style="background:var(--red)"></i>średnie m końcowe</span><span>linia przerywana: α = 0,138</span></p></div>
+<div><canvas id="c_ch2" class="chart"></canvas><p class="leg"><span><i style="background:var(--blue)"></i>niestabilne bity — pomiar</span><span><i style="background:var(--mut)"></i>teoria ½·erfc(√(n/2(P−1)))</span></p></div>
+</div>
+<div class="scroll"><table id="c_tab"></table></div>
+<div class="btns"><button id="c_copy">Kopiuj wyniki (CSV)</button></div>
+<textarea id="c_csv" hidden readonly></textarea>
+</section>
+
+<section class="exp">
+<h2>E2. Baseny przyciągania</h2>
+<p>Jak daleko od wzorca można wystartować, by sieć do niego wróciła? Szum q rośnie od 0 do 50%, osobna krzywa dla każdej liczby wzorców P.</p>
+<div class="prm">
+<label for="b_L">siatka <select id="b_L" class="lsel"></select></label>
+<label for="b_P">wartości P <input id="b_P" type="text" value="3, 8, 13" style="width:9em"></label>
+<label for="b_tr">prób <input id="b_tr" type="number" value="5" min="1" max="50"></label>
+<label for="b_thr">próg m <input id="b_thr" type="number" value="0.95" min="0" max="1" step="0.01"></label>
+<label for="b_rule">reguła <select id="b_rule" class="rsel"></select></label>
+<label for="b_lam">λ <input id="b_lam" type="number" value="0.9" min="0.5" max="1" step="0.01"></label>
+</div>
+<div class="btns"><button class="pri" id="b_run">Uruchom</button><progress id="b_prog" value="0" max="1"></progress></div>
+<canvas id="b_ch" class="chart"></canvas><p class="leg" id="b_leg"></p>
+<div class="scroll"><table id="b_tab"></table></div>
+<div class="btns"><button id="b_copy">Kopiuj wyniki (CSV)</button></div>
+<textarea id="b_csv" hidden readonly></textarea>
+</section>
+
+<section class="exp">
+<h2>E3. Katastrofa zapominania</h2>
+<p>Sieć uczy się wzorców po kolei. Po każdym nowym wzorcu (k) sprawdzamy, które z dotychczasowych (μ ≤ k) nadal są odtwarzane. Porównaj regułę Hebba z regułą z zanikaniem.</p>
+<div class="prm">
+<label for="f_L">siatka <select id="f_L" class="lsel"></select></label>
+<label for="f_P">liczba wzorców <input id="f_P" type="number" value="40" min="2" max="150"></label>
+<label for="f_q">szum q % <input id="f_q" type="number" value="10" min="0" max="50"></label>
+<label for="f_thr">próg m <input id="f_thr" type="number" value="0.95" min="0" max="1" step="0.01"></label>
+<label for="f_rule">reguła <select id="f_rule" class="rsel"></select></label>
+<label for="f_lam">λ <input id="f_lam" type="number" value="0.9" min="0.5" max="1" step="0.01"></label>
+</div>
+<div class="btns"><button class="pri" id="f_run">Uruchom</button><progress id="f_prog" value="0" max="1"></progress></div>
+<div class="two">
+<div><canvas id="f_hm"></canvas><p class="leg"><span><i style="background:var(--blue)"></i>odtworzony</span><span><i style="background:var(--blue);opacity:.35"></i>częściowo (0,5 ≤ m &lt; próg)</span><span><i style="background:var(--red)"></i>utracony</span></p><p class="mut">Wiersz k (w dół) — po nauczeniu k wzorców; kolumna μ (w prawo) — testowany wzorzec, w kolejności uczenia.</p></div>
+<div><canvas id="f_ch" class="chart"></canvas><p class="leg"><span><i style="background:var(--blue)"></i>liczba odtwarzanych wzorców</span><span><i style="background:var(--mut)"></i>wszystkie nauczone (y = k)</span><span>linia przerywana: 0,138·n</span></p></div>
+</div>
+<div class="scroll"><table id="f_tab"></table></div>
+<div class="btns"><button id="f_copy">Kopiuj wyniki (CSV)</button><button id="f_copyM">Kopiuj pełną macierz m (CSV)</button></div>
+<textarea id="f_csv" hidden readonly></textarea>
+</section>
+
+<section class="exp">
+<h2>E4. Odporność na uszkodzenia</h2>
+<p>Losowo usuwamy ułamek d synaps (w<sub>ij</sub> = w<sub>ji</sub> = 0) po nauczeniu i sprawdzamy, czy pamięć działa dalej.</p>
+<div class="prm">
+<label for="d_L">siatka <select id="d_L" class="lsel"></select></label>
+<label for="d_P">wartości P <input id="d_P" type="text" value="5, 10" style="width:9em"></label>
+<label for="d_q">szum q % <input id="d_q" type="number" value="10" min="0" max="50"></label>
+<label for="d_tr">prób <input id="d_tr" type="number" value="5" min="1" max="50"></label>
+<label for="d_thr">próg m <input id="d_thr" type="number" value="0.95" min="0" max="1" step="0.01"></label>
+<label for="d_rule">reguła <select id="d_rule" class="rsel"></select></label>
+<label for="d_lam">λ <input id="d_lam" type="number" value="0.9" min="0.5" max="1" step="0.01"></label>
+</div>
+<div class="btns"><button class="pri" id="d_run">Uruchom</button><progress id="d_prog" value="0" max="1"></progress></div>
+<canvas id="d_ch" class="chart"></canvas><p class="leg" id="d_leg"></p>
+<div class="scroll"><table id="d_tab"></table></div>
+<div class="btns"><button id="d_copy">Kopiuj wyniki (CSV)</button></div>
+<textarea id="d_csv" hidden readonly></textarea>
+</section>
+</main>
+
+<style>
+.doc{max-width:780px}
+.doc h2{margin-top:34px;font-size:26px}.doc h2:first-child{margin-top:0}
+.doc ol,.doc ul{padding-left:1.3em}.doc li{margin:4px 0}
+.task{border-left:4px solid var(--blue);padding:4px 0 4px 16px;margin:22px 0}
+.task h3{margin-top:0}
+.rep{background:var(--pane);padding:10px 14px;border-radius:6px;font-size:15px}
+.f{display:block;text-align:center;font-size:18px;margin:12px 0;font-style:italic}
+</style>
+<main id="t-zadania" class="tab doc" hidden>
+<h2>Cel ćwiczenia</h2>
+<p>Zbadać sieć Hopfielda jako pamięć asocjacyjną: odtwarzanie wzorców z danych zaszumionych lub niepełnych, rolę funkcji energii, istnienie stanów fałszywych, pojemność sieci i jej gwałtowną utratę pamięci po przekroczeniu pojemności. Programowanie nie jest potrzebne — wszystkie pomiary wykonujesz w zakładkach <a href="#laboratorium">Laboratorium</a> i <a href="#eksperymenty">Eksperymenty</a>.</p>
+<p class="rep">Zadania 1–8 są obowiązkowe (ok. 90 min), 9–10 dodatkowe. Każdy pomiar w Laboratorium zapisuj przyciskiem „Zapisz pomiar”, a na koniec skopiuj dziennik do arkusza. Wyniki są losowe — powtarzaj pomiary i podawaj średnie.</p>
+
+<div class="task"><h3>Zadanie 1. Pamięć asocjacyjna</h3>
+<p>Ustaw siatkę 10×10, wyczyść pamięć i dodaj litery A, B, C. Wybierz wzorzec #1 i dla szumu 0, 10, 20, 30, 40, 45, 50 i 60% wykonaj po 3 próby: „Wczytaj i zaszum”, potem „Start” aż do zatrzymania.</p>
+<ul><li>Zapisz końcowe m<sub>1</sub>, liczbę kroków i to, do którego stanu sieć doszła.</li><li>Przy jakim szumie odtwarzanie przestaje działać niezawodnie?</li><li>Co się dzieje przy szumie powyżej 50%? Wyjaśnij to symetrią E(−s) = E(s).</li></ul></div>
+
+<div class="task"><h3>Zadanie 2. Energia i dynamika</h3>
+<p>Uruchom kilka odtworzeń z zadania 1, obserwując wykres energii. Następnie przełącz tryb na synchroniczny i startuj z losowych stanów („Losowy stan”), aż trafisz na cykl o okresie 2.</p>
+<ul><li>Czy w trybie asynchronicznym energia kiedykolwiek wzrosła? Uzasadnij wzorem ΔE = −Δs<sub>i</sub>h<sub>i</sub>.</li><li>Opisz i narysuj znaleziony cykl. Dlaczego tryb synchroniczny nie ma gwarancji zbieżności do punktu stałego?</li></ul></div>
+
+<div class="task"><h3>Zadanie 3. Uzupełnianie niepełnej informacji</h3>
+<p>Dla każdej litery: „Wczytaj”, potem „Zasłoń dolną połowę” i „Start”. Spójrz na korelacje wzorców podane pod listą pamięci.</p>
+<ul><li>Które litery sieć odtwarza z połowy, a które myli? Powiąż to z wartościami korelacji między wzorcami.</li></ul></div>
+
+<div class="task"><h3>Zadanie 4. Stany fałszywe</h3>
+<p>Mając w pamięci A, B, C, kliknij „Mieszanina #1+#2+#3” i uruchom dynamikę. Potem wykonaj 10 startów z losowego stanu.</p>
+<ul><li>Czy mieszanina jest stanem stabilnym? Podaj jej m<sub>1</sub>, m<sub>2</sub>, m<sub>3</sub> i porównaj z teoretyczną wartością ½ dla mieszaniny trzech wzorców nieskorelowanych.</li><li>Ile z 10 losowych startów kończy się we wzorcu, w odwrotności wzorca, a ile w innym stanie?</li></ul></div>
+
+<div class="task"><h3>Zadanie 5. Wzorce skorelowane a losowe</h3>
+<p>Wyczyść pamięć i dodawaj kolejne litery A, B, C, D… (pole „znak”, „Wstaw znak”, „Dodaj do pamięci”). Po każdej sprawdź, czy wszystkie zapamiętane litery wczytane bez szumu pozostają stabilne. Powtórz to samo z wzorcami losowymi („+ 5 losowych” lub „Losowy” + „Dodaj”).</p>
+<ul><li>Przy ilu literach, a przy ilu wzorcach losowych pojawiają się pierwsze błędy? Porównaj z 0,138·n ≈ 14.</li><li>Dlaczego litery są gorzej przechowywane? Wskazówka: przesłuch zależy od nakładania się wzorców.</li></ul></div>
+
+<div class="task"><h3>Zadanie 6. Pojemność (eksperyment E1)</h3>
+<p>Siatka 10×10, P maks. 30, 5 prób, reguła Hebba. Wykonaj pomiar dla q = 0 i q = 10%. Potem powtórz dla siatki 8×8 i 12×12 (P maks. odpowiednio 20 i 40).</p>
+<ul><li>Wyznacz krytyczne P<sub>c</sub>, przy którym odsetek odtworzonych spada poniżej 50%, i α<sub>c</sub> = P<sub>c</sub>/n dla każdej siatki. Czy α<sub>c</sub> zależy od n? Porównaj z 0,138.</li><li>Porównaj zmierzony ułamek niestabilnych bitów z teorią. Gdzie zgodność jest dobra, a gdzie gorsza i dlaczego?</li><li>Powtórz dla reguły Storkeya i porównaj pojemność.</li></ul></div>
+
+<div class="task"><h3>Zadanie 7. Baseny przyciągania (E2)</h3>
+<p>Uruchom E2 dla P = 3, 8, 13 (siatka 10×10).</p>
+<ul><li>Dla każdego P wyznacz szum, przy którym odsetek odtworzonych spada do 50% — to miara promienia basenu przyciągania.</li><li>Jak promień basenu zmienia się ze wzrostem obciążenia sieci?</li></ul></div>
+
+<div class="task"><h3>Zadanie 8. Katastrofa zapominania (E3)</h3>
+<p>Uruchom E3 dla reguły Hebba (40 wzorców, q = 10%). Potem dla reguły z zanikaniem przy λ = 0,8, 0,9 i 0,95.</p>
+<ul><li>Opisz mapę dla reguły Hebba: co dzieje się z <em>dawnymi</em> wzorcami, gdy uczymy kolejnego po przekroczeniu pojemności? Dlaczego nazywa się to katastrofą?</li><li>Dla reguły z zanikaniem: ile ostatnich wzorców sieć pamięta przy każdym λ? Co zyskujemy, a co tracimy w porównaniu z regułą Hebba?</li><li>Jak zachowuje się reguła Storkeya?</li></ul></div>
+
+<div class="task"><h3>Zadanie 9 (dodatkowe). Odporność na uszkodzenia (E4)</h3>
+<p>Uruchom E4 dla P = 5 i 10. Możesz też w Laboratorium ustawić „usunięte synapsy” i obejrzeć macierz wag.</p>
+<ul><li>Jaki odsetek synaps można usunąć bez utraty pamięci? Dlaczego zależy to od P? Porównaj to z pamięcią komputera, w której uszkodzenie jednej komórki niszczy dane.</li></ul></div>
+
+<div class="task"><h3>Zadanie 10 (dodatkowe). Temperatura</h3>
+<p>W Laboratorium wczytaj stan mieszany, ustaw T = 0,3–0,5 i uruchom dynamikę, a po chwili zmniejsz T do 0. Powtórz dla T = 1,2.</p>
+<ul><li>Czy szum termiczny pomaga uciec ze stanu fałszywego? Co dzieje się z pamięcią przy dużym T?</li></ul></div>
+
+<h2>Sprawozdanie</h2>
+<ol>
+<li>Cel ćwiczenia i krótki opis modelu (reguła aktualizacji, reguła Hebba, funkcja energii).</li>
+<li>Dla każdego zadania: parametry, tabela wyników (z dziennika lub z eksperymentu), wykres i odpowiedzi na pytania.</li>
+<li>Wyznaczone wartości: P<sub>c</sub> i α<sub>c</sub> dla trzech rozmiarów sieci, promienie basenów przyciągania, liczba pamiętanych wzorców dla każdego λ.</li>
+<li>Wnioski: kiedy sieć Hopfielda działa jako pamięć, gdzie są jej granice i jak je przesuwają inne reguły uczenia.</li>
+</ol>
+<p class="mut">Wykresy możesz zrobić w arkuszu z danych CSV albo wykonać zrzut ekranu z zakładki Eksperymenty.</p>
+</main>
+
+<main id="t-teoria" class="tab doc" hidden>
+<h2>Model</h2>
+<p>Sieć ma n neuronów binarnych s<sub>i</sub> = ±1 (piksel ciemny = +1, jasny = −1). Każdy neuron jest połączony z każdym innym wagami symetrycznymi w<sub>ij</sub> = w<sub>ji</sub>, bez samosprzężeń (w<sub>ii</sub> = 0). Neuron oblicza pole lokalne i przyjmuje jego znak:</p>
+<span class="f">h<sub>i</sub> = Σ<sub>j</sub> w<sub>ij</sub> s<sub>j</sub>,   s<sub>i</sub> ← sgn(h<sub>i</sub>)</span>
+<p>W trybie <b>asynchronicznym</b> neurony aktualizowane są pojedynczo w losowej kolejności; jeden <em>krok</em> to n aktualizacji. W trybie <b>synchronicznym</b> wszystkie neurony zmieniają się naraz.</p>
+
+<h2>Uczenie</h2>
+<p><b>Reguła Hebba</b> — każdy wzorzec ξ<sup>μ</sup> wzmacnia połączenia między neuronami o zgodnych stanach:</p>
+<span class="f">w<sub>ij</sub> = (1/n) Σ<sub>μ</sub> ξ<sub>i</sub><sup>μ</sup> ξ<sub>j</sub><sup>μ</sup></span>
+<p><b>Reguła Storkeya</b> (1997) dodatkowo odejmuje część przesłuchu od już zapisanych wzorców; jest lokalna i przyrostowa, a pojemność ma wyższą niż reguła Hebba.</p>
+<p><b>Reguła z zanikaniem</b> (palimpsest): W ← λW + ξξ<sup>T</sup>/n. Ślady starych wzorców słabną wykładniczo, więc sieć nigdy nie zostaje przeładowana, ale pamięta tylko kilka ostatnich wzorców (Mézard, Nadal, Toulouse 1986).</p>
+
+<h2>Energia</h2>
+<span class="f">E = −½ Σ<sub>i,j</sub> w<sub>ij</sub> s<sub>i</sub> s<sub>j</sub></span>
+<p>Zmiana jednego neuronu zmienia energię o ΔE = −Δs<sub>i</sub>·h<sub>i</sub> ≤ 0, bo neuron zawsze przyjmuje znak swojego pola. W trybie asynchronicznym energia więc nie rośnie i sieć dochodzi do minimum lokalnego — <em>atraktora</em>. Zapamiętane wzorce są (przy niewielkim obciążeniu) takimi minimami, a obszar stanów, z których sieć do nich spływa, to <em>basen przyciągania</em>. W trybie synchronicznym ten argument nie działa i mogą pojawić się cykle o okresie 2.</p>
+
+<h2>Miary</h2>
+<p>Nakładanie się stanu ze wzorcem: m<sub>μ</sub> = (1/n) Σ<sub>i</sub> ξ<sub>i</sub><sup>μ</sup> s<sub>i</sub> ∈ [−1, 1]. Wartość 1 oznacza idealne odtworzenie, −1 — odwrotność wzorca. Odległość Hamminga: d = n(1 − m)/2.</p>
+
+<h2>Przesłuch i pojemność</h2>
+<p>Gdy sieć jest dokładnie we wzorcu ν, pole spełnia h<sub>i</sub>ξ<sub>i</sub><sup>ν</sup> ≈ 1 + C<sub>i</sub>, gdzie przesłuch C<sub>i</sub> pochodzi od pozostałych wzorców. Dla wzorców losowych C<sub>i</sub> ma w przybliżeniu rozkład normalny o wariancji (P − 1)/n, a bit jest niestabilny, gdy C<sub>i</sub> &lt; −1:</p>
+<span class="f">P<sub>bł</sub> ≈ ½ erfc( √( n / 2(P−1) ) )</span>
+<p>Dla dużych n odtwarzanie z niewielkim odsetkiem błędów (ok. 1,6%) działa do obciążenia α = P/n ≈ 0,138 (Amit, Gutfreund, Sompolinsky 1985). Po jego przekroczeniu następuje skok: wszystkie wzorce naraz tracą stabilność — to <b>katastrofa zapominania</b> (ang. <em>blackout catastrophe</em>). Jeśli wymagamy stabilności każdego bitu wszystkich wzorców, granica jest dużo niższa, rzędu n/(4 ln n) (McEliece i in. 1987). Wzorce skorelowane, np. litery, mają większy przesłuch i mniejszą pojemność.</p>
+<p class="mut">To zjawisko jest pokrewne „katastrofalnemu zapominaniu” w głębokich sieciach (McCloskey i Cohen 1989), gdzie nauka nowego zadania niszczy stare, ale nie jest z nim tożsame.</p>
+
+<h2>Stany fałszywe</h2>
+<ul><li>Odwrotności wzorców −ξ<sup>μ</sup> — mają tę samą energię, bo E(−s) = E(s).</li><li>Mieszaniny nieparzystej liczby wzorców, np. sgn(ξ<sup>1</sup> + ξ<sup>2</sup> + ξ<sup>3</sup>); dla trzech wzorców nieskorelowanych mają m ≈ ½ z każdym z nich.</li><li>Stany szkła spinowego, niezwiązane z żadnym wzorcem — liczne przy dużym obciążeniu.</li></ul>
+
+<h2>Temperatura</h2>
+<p>Dynamika stochastyczna (Glaubera): P(s<sub>i</sub> = +1) = 1 / (1 + e<sup>−2h<sub>i</sub>/T</sup>). Niewielki szum pozwala wydostać się z płytkich minimów (stanów fałszywych); przy dużym T sieć przestaje pamiętać cokolwiek.</p>
+</main>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const probe=document.createElement('span');probe.style.display='none';document.body.appendChild(probe);
+const col=v=>{probe.style.color=`var(--${v})`;return getComputedStyle(probe).color};
+let C={};
+function cols(){C={ink:col('ink'),mut:col('mut'),line:col('line'),red:col('red'),blue:col('blue'),on:col('on'),off:col('off'),pane:col('pane')}}
+cols();
+const rgb=s=>(s.match(/[\d.]+/g)||[0,0,0]).slice(0,3).map(Number);
+const rand=Math.random;
+const f=(v,d=2)=>v.toFixed(d).replace('.',',');
+const RULES=[['hebb','Hebba'],['storkey','Storkeya'],['decay','Hebba z zanikaniem (λ)']];
+document.querySelectorAll('.rsel').forEach(s=>s.innerHTML=RULES.map(r=>`<option value="${r[0]}">${r[1]}</option>`).join(''));
+document.querySelectorAll('.lsel').forEach(s=>{s.innerHTML=[8,10,12,16].map(L=>`<option value="${L}">${L}×${L} (n=${L*L})</option>`).join('');s.value='10'});
+
+/* ---------- model ---------- */
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=(rand()*(i+1))|0;const t=a[i];a[i]=a[j];a[j]=t}return a}
+function randPat(n,p=0.5){const x=new Int8Array(n);for(let i=0;i<n;i++)x[i]=rand()<p?1:-1;return x}
+function corrupt(x,q){const n=x.length,y=Int8Array.from(x),k=Math.round(q*n),idx=shuffle([...Array(n).keys()]);for(let t=0;t<k;t++)y[idx[t]]*=-1;return y}
+function ov(a,b){let s=0;for(let i=0;i<a.length;i++)s+=a[i]*b[i];return s/a.length}
+function learnOne(W,x,rule,lam,n){
+ if(rule==='storkey'){
+  const h=new Float64Array(n);
+  for(let i=0;i<n;i++){let s=0;const r=i*n;for(let k=0;k<n;k++)s+=W[r+k]*x[k];h[i]=s}
+  const W0=W.slice();
+  for(let i=0;i<n;i++){const r=i*n;for(let j=0;j<n;j++){if(i===j)continue;const hij=h[i]-W0[r+j]*x[j],hji=h[j]-W0[j*n+i]*x[i];W[r+j]+=(x[i]*x[j]-x[i]*hji-hij*x[j])/n}}
+ }else{
+  if(rule==='decay')for(let k=0;k<W.length;k++)W[k]*=lam;
+  for(let i=0;i<n;i++){const a=x[i]/n,r=i*n;for(let j=0;j<n;j++)W[r+j]+=a*x[j]}
+  for(let i=0;i<n;i++)W[i*n+i]=0;
+ }
+}
+function makeMask(n,d){if(d<=0)return null;const m=new Uint8Array(n*n);for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){const k=rand()>=d?1:0;m[i*n+j]=k;m[j*n+i]=k}return m}
+function applyMask(W,m){if(!m)return W;const o=new Float64Array(W.length);for(let k=0;k<W.length;k++)o[k]=m[k]?W[k]:0;return o}
+function relax(We,n,s,max){const p=[...Array(n).keys()];for(let sw=0;sw<max;sw++){shuffle(p);let ch=0;for(const i of p){let h=0;const r=i*n;for(let j=0;j<n;j++)h+=We[r+j]*s[j];const ns=h>0?1:h<0?-1:s[i];if(ns!==s[i]){s[i]=ns;ch++}}if(!ch)return sw+1}return max}
+function unstable(We,n,x){let u=0;for(let i=0;i<n;i++){let h=0;const r=i*n;for(let j=0;j<n;j++)h+=We[r+j]*x[j];if(h*x[i]<0)u++}return u}
+function erfc(x){const t=1/(1+0.3275911*x);return t*(0.254829592+t*(-0.284496736+t*(1.421413741+t*(-1.453152027+t*1.061405429))))*Math.exp(-(x**2))}
+function glyph(ch,L){const c=document.createElement('canvas');c.width=c.height=L;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,L,L);g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.font=`700 ${Math.round(L*0.95)}px Arial, Helvetica, sans-serif`;g.fillText(ch,L/2,L/2+L*0.05);const d=g.getImageData(0,0,L,L).data;const x=new Int8Array(L*L);for(let i=0;i<L*L;i++)x[i]=d[i*4]>110?1:-1;return x}
+
+/* ---------- drawing ---------- */
+function fit(cv,sq){const dpr=devicePixelRatio||1,w=cv.clientWidth||+cv.getAttribute('width')||280,h=sq?w:(cv.clientHeight||220);const W=Math.round(w*dpr),H=Math.round(h*dpr);if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}return{c:cv.getContext('2d'),w,h,dpr}}
+function drawGrid(cv,x,L,hi){const{c}=fit(cv,true);const z=cv.width/L;c.setTransform(1,0,0,1,0,0);c.fillStyle=C.off;c.fillRect(0,0,cv.width,cv.width);c.fillStyle=C.on;for(let i=0;i<L*L;i++)if(x[i]>0)c.fillRect(Math.floor((i%L)*z),Math.floor(Math.floor(i/L)*z),Math.ceil(z)+1,Math.ceil(z)+1);
+ if(z>7){c.strokeStyle=C.line;c.lineWidth=1;c.beginPath();for(let k=1;k<L;k++){const p=Math.round(k*z)+.5;c.moveTo(p,0);c.lineTo(p,cv.width);c.moveTo(0,p);c.lineTo(cv.width,p)}c.stroke()}
+ if(hi>=0){c.strokeStyle=C.red;c.lineWidth=Math.max(2,z/7);c.strokeRect((hi%L)*z+c.lineWidth/2,Math.floor(hi/L)*z+c.lineWidth/2,z-c.lineWidth,z-c.lineWidth)}}
+function ticks(a,b){const r=(b-a)/5,m=10**Math.floor(Math.log10(r)),q=r/m,st=(q<1.5?1:q<3?2:q<7?5:10)*m,o=[];for(let v=Math.ceil(a/st-1e-9)*st;v<=b+st*1e-9;v+=st)o.push(+v.toFixed(10));return o}
+const fn=v=>Math.abs(v)>=1000?v.toFixed(0):String(+v.toPrecision(3)).replace('.',',');
+function plot(cv,series,o={}){const{c,w,h,dpr}=fit(cv,false);c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);
+ const pts=series.flatMap(s=>s.p);c.font='13px Literata, Georgia, serif';
+ if(!pts.length){c.fillStyle=C.mut;c.fillText(o.empty||'Uruchom eksperyment, aby zobaczyć wykres.',12,26);return}
+ let x0=o.x0??Math.min(...pts.map(p=>p[0])),x1=o.x1??Math.max(...pts.map(p=>p[0])),y0=o.y0??Math.min(...pts.map(p=>p[1])),y1=o.y1??Math.max(...pts.map(p=>p[1]));
+ if(x1===x0)x1=x0+1;if(y1===y0){y1+=.5;y0-=.5}
+ const L=54,R=14,T=12,B=44,X=v=>L+(v-x0)/(x1-x0)*(w-L-R),Y=v=>h-B-(v-y0)/(y1-y0)*(h-T-B);
+ c.lineWidth=1;c.strokeStyle=C.line;c.fillStyle=C.mut;
+ for(const v of ticks(y0,y1)){const y=Y(v);c.beginPath();c.moveTo(L,y);c.lineTo(w-R,y);c.stroke();c.textAlign='right';c.textBaseline='middle';c.fillText(fn(v),L-6,y)}
+ for(const v of ticks(x0,x1)){const x=X(v);c.textAlign='center';c.textBaseline='top';c.fillText(fn(v),x,h-B+6)}
+ c.textAlign='center';c.textBaseline='bottom';c.fillText(o.xl||'',L+(w-L-R)/2,h-2);
+ c.save();c.translate(13,T+(h-T-B)/2);c.rotate(-Math.PI/2);c.textBaseline='middle';c.fillText(o.yl||'',0,0);c.restore();
+ for(const v of o.vl||[]){if(v<x0||v>x1)continue;c.strokeStyle=C.red;c.setLineDash([5,4]);c.beginPath();c.moveTo(X(v),T);c.lineTo(X(v),h-B);c.stroke();c.setLineDash([])}
+ for(const s of series){c.strokeStyle=s.c;c.fillStyle=s.c;c.lineWidth=s.lw||2;c.setLineDash(s.dash?[6,4]:[]);c.beginPath();s.p.forEach((p,k)=>k?c.lineTo(X(p[0]),Y(p[1])):c.moveTo(X(p[0]),Y(p[1])));c.stroke();c.setLineDash([]);
+  if(s.dots&&s.p.length<120)for(const p of s.p){c.beginPath();c.arc(X(p[0]),Y(p[1]),3,0,7);c.fill()}}}
+const SC=()=>[C.blue,C.red,C.ink,C.mut,'#2f9e6a','#8a5ac2'];
+
+/* ---------- lab state ---------- */
+const S={L:10,n:100,pats:[],W:null,We:null,mask:null,s:null,ed:null,perm:null,pi:0,sweeps:0,upd:0,flips:0,E:0,Eh:[],status:'gotowy',last:-1,run:false,prev:null,prev2:null,fc:0,start:'—',log:[]};
+const note=t=>{$('note').textContent=t||''};
+function init(L){stop();S.L=L;S.n=L*L;S.pats=[];S.ed=new Int8Array(S.n).fill(-1);S.s=new Int8Array(S.n).fill(-1);S.perm=[...Array(S.n).keys()];S.mask=makeMask(S.n,+$('dmg').value/100);retrain();resetDyn();}
+function retrain(){const n=S.n,W=new Float64Array(n*n),r=$('rule').value,lam=+$('lam').value;for(const x of S.pats)learnOne(W,x,r,lam,n);S.W=W;S.We=applyMask(W,S.mask);S.E=energy();renderMem();drawAll()}
+function field(i){const n=S.n,r=i*n,W=S.We,s=S.s;let h=0;for(let j=0;j<n;j++)h+=W[r+j]*s[j];return h}
+function energy(){let e=0;for(let i=0;i<S.n;i++)e+=S.s[i]*field(i);return -0.5*e}
+function pushE(){S.Eh.push(S.E/S.n);if(S.Eh.length>4000)S.Eh=S.Eh.filter((_,k)=>k%2===0)}
+function resetDyn(desc){S.pi=0;S.sweeps=0;S.upd=0;S.Eh=[];S.prev=S.prev2=null;S.last=-1;S.E=energy();pushE();S.status='gotowy — naciśnij Start';if(desc)S.start=desc;drawDyn()}
+const Tval=()=>+$('T').value;
+function upd1(){const n=S.n;if(S.pi===0){shuffle(S.perm);S.flips=0}
+ const i=S.perm[S.pi],h=field(i),T=Tval();let ns;
+ if(T>0)ns=rand()<1/(1+Math.exp(-2*h/T))?1:-1;else ns=h>0?1:h<0?-1:S.s[i];
+ if(ns!==S.s[i]){S.E-=(ns-S.s[i])*h;S.s[i]=ns;S.flips++}
+ S.upd++;S.last=i;pushE();S.pi++;
+ if(S.pi>=n){S.pi=0;S.sweeps++;if(S.flips===0&&T===0){S.status='stabilny — punkt stały';return true}}
+ S.status=T>0?'dynamika stochastyczna (T > 0)':'w trakcie';return false}
+const eq=(a,b)=>{for(let i=0;i<a.length;i++)if(a[i]!==b[i])return false;return true};
+function syncStep(){const n=S.n,ns=new Int8Array(n),T=Tval();for(let i=0;i<n;i++){const h=field(i);ns[i]=T>0?(rand()<1/(1+Math.exp(-2*h/T))?1:-1):(h>0?1:h<0?-1:S.s[i])}
+ S.prev2=S.prev;S.prev=S.s;S.s=ns;S.sweeps++;S.upd+=n;S.last=-1;S.E=energy();pushE();
+ if(T===0){if(eq(ns,S.prev)){S.status='stabilny — punkt stały';return true}if(S.prev2&&eq(ns,S.prev2)){S.status='cykl o okresie 2';return true}}
+ S.status=T>0?'dynamika stochastyczna (T > 0)':'w trakcie';return false}
+function step(sweep){if($('mode').value==='sync')return syncStep();if(sweep){const st=S.sweeps;let d=false;while(!d&&S.sweeps===st)d=upd1();return d}return upd1()}
+function loop(){if(!S.run)return;const k=+$('speed').value;let done=false;
+ if($('mode').value==='sync'){if(++S.fc>=Math.max(1,Math.round(60/k))){S.fc=0;done=syncStep()}}else for(let t=0;t<k&&!done;t++)done=upd1();
+ if(!done&&Tval()===0&&S.sweeps>=200){S.status='przerwano po 200 krokach';done=true}
+ drawDyn();if(done)stop();else requestAnimationFrame(loop)}
+function start(){if(S.run)return stop();S.run=true;$('bRun').textContent='Stop';if(S.status.startsWith('stabilny')||S.status.startsWith('cykl')){S.pi=0;S.prev=S.prev2=null}requestAnimationFrame(loop)}
+function stop(){S.run=false;$('bRun').textContent='Start'}
+
+function nearest(){let b=-1,bm=-2,inv=false;S.pats.forEach((p,k)=>{const m=ov(p,S.s);if(m>bm){bm=m;b=k;inv=false}if(-m>bm){bm=-m;b=k;inv=true}});return{b,bm,inv}}
+function drawDyn(){if($('t-laboratorium').hidden)return;
+ drawGrid($('st'),S.s,S.L,S.last);$('status').textContent=S.status;
+ const nb=nearest(),n=S.n;
+ const items=[['krok',S.sweeps+(S.pi&&$('mode').value==='async'?` + ${S.pi}/${n}`:'')],['aktualizacje',S.upd],['E/n',f(S.E/n,4)],
+  ['najbliższy',nb.b<0?'—':(nb.inv?'odwrotność #':'#')+(nb.b+1)],['m z nim',nb.b<0?'—':f(nb.inv?-nb.bm:nb.bm,3)],['Hamming',nb.b<0?'—':Math.round(n*(1-nb.bm)/2)]];
+ $('read').innerHTML=items.map(i=>`<div>${i[0]}<b>${i[1]}</b></div>`).join('');
+ $('bars').innerHTML=S.pats.length?S.pats.map((p,k)=>{const m=ov(p,S.s),w=Math.abs(m)*50;return `<div class="bar"><span>#${k+1}</span><div class="trk"><i style="left:${m>=0?50:50-w}%;width:${w}%;background:var(--${m>=0?'blue':'red'})"></i></div><b>${f(m)}</b></div>`}).join(''):'<p class="mut">Dodaj wzorce do pamięci.</p>';
+ plot($('ech'),[{p:S.Eh.map((e,k)=>[k,e]),c:C.blue}],{xl:$('mode').value==='sync'?'krok':'aktualizacja neuronu',yl:'E/n',empty:'—'})}
+function drawW(){const cv=$('wm'),n=S.n,W=S.We;const{c}=fit(cv,true);c.setTransform(1,0,0,1,0,0);const img=new ImageData(n,n);let mx=0;for(let k=0;k<W.length;k++)mx=Math.max(mx,Math.abs(W[k]));
+ const b=rgb(C.blue),r=rgb(C.red),o=rgb(C.off);for(let k=0;k<n*n;k++){const v=mx?W[k]/mx:0,a=Math.min(1,Math.abs(v)),t=v>=0?b:r;for(let q=0;q<3;q++)img.data[k*4+q]=o[q]+(t[q]-o[q])*a;img.data[k*4+3]=255}
+ const tmp=document.createElement('canvas');tmp.width=tmp.height=n;tmp.getContext('2d').putImageData(img,0,0);c.imageSmoothingEnabled=false;c.drawImage(tmp,0,0,cv.width,cv.height)}
+function drawAll(){if($('t-laboratorium').hidden)return;drawGrid($('ed'),S.ed,S.L,-1);document.querySelectorAll('#mem canvas').forEach(cv=>drawGrid(cv,S.pats[+cv.dataset.k],S.L,-1));drawW();drawDyn()}
+function renderMem(){const n=S.n,P=S.pats.length;
+ $('mem').innerHTML=P?S.pats.map((p,k)=>`<div class="th"><canvas width="56" height="56" data-k="${k}" title="Wczytaj do stanu"></canvas><span>#${k+1}</span><div><button data-e="${k}" title="Do edytora" aria-label="Do edytora">✎</button><button data-d="${k}" title="Usuń" aria-label="Usuń">×</button></div></div>`).join(''):'<p class="mut">Pamięć jest pusta. Narysuj wzorzec i dodaj go albo użyj gotowych zestawów.</p>';
+ const rl=$('rule').value,d=+$('dmg').value;
+ $('info').innerHTML=`n = ${n} neuronów, P = ${P} wzorców, obciążenie α = P/n = ${f(P/n,3)}.<br>Granica teoretyczna (Hebb, duże n): α ≈ 0,138, czyli P ≈ ${f(0.138*n,1)}.`+(rl==='decay'?` Reguła z zanikaniem, λ = ${f(+$('lam').value)}.`:'')+(d?` Usunięto ${d}% synaps.`:'');
+ const ps=$('psel'),old=ps.value;ps.innerHTML=S.pats.map((_,k)=>`<option value="${k}">#${k+1}</option>`).join('');if(old&&+old<P)ps.value=old;
+ if(P>1){let mx=0,sm=0,c=0,pr='';for(let a=0;a<P;a++)for(let b=a+1;b<P;b++){const m=Math.abs(ov(S.pats[a],S.pats[b]));sm+=m;c++;if(m>mx){mx=m;pr=`#${a+1} i #${b+1}`}}
+  $('corr').textContent=`Korelacje między wzorcami |m(ξᵃ,ξᵇ)|: średnia ${f(sm/c)}, największa ${f(mx)} (${pr}). Dla wzorców losowych spodziewaj się ok. ${f(Math.sqrt(2/Math.PI/n))}.`}else $('corr').textContent='';
+ document.querySelectorAll('#mem canvas').forEach(cv=>drawGrid(cv,S.pats[+cv.dataset.k],S.L,-1))}
+function addPat(x){S.pats.push(Int8Array.from(x));retrain()}
+
+function paintable(cv,get,after){let val=null;const cell=e=>{const r=cv.getBoundingClientRect(),L=S.L,cx=Math.floor((e.clientX-r.left)/r.width*L),cy=Math.floor((e.clientY-r.top)/r.height*L);return cx>=0&&cy>=0&&cx<L&&cy<L?cy*L+cx:-1};
+ cv.addEventListener('pointerdown',e=>{const i=cell(e);if(i<0)return;const x=get();val=-x[i];x[i]=val;try{cv.setPointerCapture(e.pointerId)}catch(_){}after();e.preventDefault()});
+ cv.addEventListener('pointermove',e=>{if(val===null)return;const i=cell(e);if(i<0)return;const x=get();if(x[i]!==val){x[i]=val;after()}});
+ const up=()=>{val=null};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up)}
+paintable($('ed'),()=>S.ed,()=>drawGrid($('ed'),S.ed,S.L,-1));
+paintable($('st'),()=>S.s,()=>{stop();resetDyn('stan zmieniony ręcznie')});
+
+/* lab events */
+$('L').addEventListener('change',()=>{init(+$('L').value);note('Zmieniono rozmiar — pamięć wyczyszczona.')});
+$('edClr').onclick=()=>{S.ed.fill(-1);drawGrid($('ed'),S.ed,S.L,-1)};
+$('edInv').onclick=()=>{for(let i=0;i<S.n;i++)S.ed[i]*=-1;drawGrid($('ed'),S.ed,S.L,-1)};
+$('edRnd').onclick=()=>{S.ed=randPat(S.n,+$('dens').value);drawGrid($('ed'),S.ed,S.L,-1)};
+$('dens').addEventListener('input',()=>$('densv').textContent=f(+$('dens').value));
+$('edCh').onclick=()=>{const ch=$('ch').value.trim();if(!ch)return;S.ed=glyph(ch[0],S.L);drawGrid($('ed'),S.ed,S.L,-1)};
+$('edAdd').onclick=()=>{addPat(S.ed);note(`Dodano wzorzec #${S.pats.length}.`)};
+$('qLet').onclick=()=>{for(const c of'ABC')S.pats.push(glyph(c,S.L));retrain()};
+$('qDig').onclick=()=>{for(const c of'01234')S.pats.push(glyph(c,S.L));retrain()};
+$('qRnd').onclick=()=>{for(let k=0;k<5;k++)S.pats.push(randPat(S.n));retrain()};
+$('memClr').onclick=()=>{S.pats=[];retrain();resetDyn()};
+$('mem').addEventListener('click',e=>{const t=e.target;if(t.dataset.d!==undefined){S.pats.splice(+t.dataset.d,1);retrain();drawDyn()}else if(t.dataset.e!==undefined){S.ed=Int8Array.from(S.pats[+t.dataset.e]);drawGrid($('ed'),S.ed,S.L,-1)}else if(t.dataset.k!==undefined){stop();S.s=Int8Array.from(S.pats[+t.dataset.k]);$('psel').value=t.dataset.k;resetDyn(`wzorzec #${+t.dataset.k+1}, bez szumu`)}});
+$('rule').addEventListener('change',()=>{retrain();resetDyn()});
+$('lam').addEventListener('change',()=>{retrain();resetDyn()});
+$('dmg').addEventListener('input',()=>{$('dmgv').textContent=$('dmg').value+'%'});
+$('dmg').addEventListener('change',()=>{S.mask=makeMask(S.n,+$('dmg').value/100);retrain();resetDyn()});
+$('remask').onclick=()=>{S.mask=makeMask(S.n,+$('dmg').value/100);retrain();resetDyn()};
+$('nz').addEventListener('input',()=>$('nzv').textContent=$('nz').value+'%');
+$('T').addEventListener('input',()=>$('Tv').textContent=f(+$('T').value));
+const needP=()=>{if(!S.pats.length){note('Najpierw dodaj wzorce do pamięci.');return false}return true};
+$('ld').onclick=()=>{if(!needP())return;stop();const k=+$('psel').value;S.s=Int8Array.from(S.pats[k]);resetDyn(`wzorzec #${k+1}, bez szumu`)};
+$('ldNz').onclick=()=>{if(!needP())return;stop();const k=+$('psel').value,q=+$('nz').value;S.s=corrupt(S.pats[k],q/100);resetDyn(`wzorzec #${k+1}, szum ${q}%`)};
+$('doNz').onclick=()=>{stop();const q=+$('nz').value;S.s=corrupt(S.s,q/100);resetDyn(`${S.start} + szum ${q}%`)};
+$('half').onclick=()=>{stop();for(let i=Math.floor(S.L/2)*S.L;i<S.n;i++)S.s[i]=-1;resetDyn(`${S.start}, dolna połowa zasłonięta`)};
+$('rs').onclick=()=>{stop();S.s=randPat(S.n);resetDyn('losowy stan')};
+$('sInv').onclick=()=>{stop();for(let i=0;i<S.n;i++)S.s[i]*=-1;resetDyn(`odwrotność: ${S.start}`)};
+$('mix').onclick=()=>{if(S.pats.length<3){note('Mieszanina wymaga co najmniej 3 wzorców w pamięci.');return}stop();const[a,b,c]=S.pats;S.s=new Int8Array(S.n);for(let i=0;i<S.n;i++)S.s[i]=Math.sign(a[i]+b[i]+c[i]);resetDyn('mieszanina #1+#2+#3')};
+$('mode').addEventListener('change',()=>{S.prev=S.prev2=null;S.pi=0;drawDyn()});
+$('b1').onclick=()=>{stop();if($('mode').value==='sync')syncStep();else upd1();drawDyn()};
+$('bS').onclick=()=>{stop();step(true);drawDyn()};
+$('bRun').onclick=start;
+
+/* log */
+const LH=['lp','n','P','α','reguła','usunięte %','start','tryb','T','kroki','aktualizacje','E/n','najbliższy','m','Hamming','status'];
+function renderLog(){$('logt').innerHTML=`<thead><tr>${LH.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${S.log.map(r=>`<tr>${r.map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${LH.length}" style="text-align:left" class="mut">Brak pomiarów.</td></tr>`}</tbody>`}
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+$('bLog').onclick=()=>{const nb=nearest(),n=S.n,P=S.pats.length;
+ S.log.push([S.log.length+1,n,P,f(P/n,3),$('rule').selectedOptions[0].text+($('rule').value==='decay'?` ${f(+$('lam').value)}`:''),$('dmg').value,S.start,$('mode').value==='sync'?'synchr.':'asynchr.',f(Tval()),S.sweeps,S.upd,f(S.E/n,4),nb.b<0?'—':(nb.inv?'−#':'#')+(nb.b+1),nb.b<0?'—':f(nb.inv?-nb.bm:nb.bm,3),nb.b<0?'—':Math.round(n*(1-nb.bm)/2),S.status]);
+ renderLog();note(`Zapisano pomiar ${S.log.length}.`)};
+$('logClr').onclick=()=>{S.log=[];renderLog()};
+const csv=(h,rows)=>[h,...rows].map(r=>r.map(v=>{let s=typeof v==='number'?String(+v.toFixed(6)).replace('.',','):String(v);return /[;"\n]/.test(s)?`"${s.replace(/"/g,'""')}"`:s}).join(';')).join('\n');
+function copy(btn,ta,text){const t=btn.textContent;navigator.clipboard.writeText(text).then(()=>{btn.textContent='Skopiowano';ta.hidden=true;setTimeout(()=>btn.textContent=t,1500)}).catch(()=>{ta.value=text;ta.hidden=false;ta.focus();ta.select();btn.textContent='Zaznacz i skopiuj z pola poniżej';setTimeout(()=>btn.textContent=t,2500)})}
+$('logCopy').onclick=e=>copy(e.currentTarget,$('logCsv'),csv(LH,S.log));
+
+/* ---------- experiments ---------- */
+let busy=false,abort=false;const tick=()=>new Promise(r=>setTimeout(r,0));
+const R={};
+const ruleOf=p=>({rule:$(p+'_rule').value,lam:+$(p+'_lam').value});
+const nums=s=>s.split(/[,;\s]+/).map(Number).filter(v=>v>0&&Number.isFinite(v)).map(Math.round);
+function table(id,h,rows){$(id).innerHTML=`<thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(v=>`<td>${typeof v==='number'?(Number.isInteger(v)?v:f(v,3)):esc(v)}</td>`).join('')}</tr>`).join('')}</tbody>`}
+async function runExp(btn,fn){if(busy){abort=true;return}busy=true;abort=false;const t=btn.textContent;btn.textContent='Zatrzymaj';try{await fn()}finally{busy=false;btn.textContent=t}}
+function train(pats,{rule,lam},n){const W=new Float64Array(n*n);for(const x of pats)learnOne(W,x,rule,lam,n);return W}
+
+const CH=['P','α = P/n','odsetek odtworzonych','średnie m','niestabilne bity','teoria (Hebb)'];
+async function expCap(){const L=+$('c_L').value,n=L*L,Pm=Math.max(1,+$('c_pmax').value),st=Math.max(1,+$('c_step').value),tr=Math.max(1,+$('c_tr').value),q=+$('c_q').value/100,thr=+$('c_thr').value,rl=ruleOf('c'),d=+$('c_d').value/100;
+ const Ps=[];for(let P=1;P<=Pm;P+=st)Ps.push(P);const rows=[];let done=0;
+ out:for(const P of Ps){let ok=0,tot=0,ms=0,un=0;
+  for(let t=0;t<tr;t++){const pats=Array.from({length:P},()=>randPat(n));const We=applyMask(train(pats,rl,n),makeMask(n,d));
+   for(const x of pats){un+=unstable(We,n,x);const s=corrupt(x,q);relax(We,n,s,30);const m=ov(s,x);ms+=m;tot++;if(m>=thr)ok++}
+   $('c_prog').value=++done/(Ps.length*tr);await tick();if(abort)break out}
+  rows.push([P,P/n,ok/tot,ms/tot,un/(tot*n),P>1?0.5*erfc(Math.sqrt(n/(2*(P-1)))):0]);R.cap={rows,n,rule:rl.rule};drawCap()}
+ table('c_tab',CH,rows)}
+function drawCap(){const r=R.cap;if(!r)return plot($('c_ch1'),[]),plot($('c_ch2'),[]);
+ plot($('c_ch1'),[{p:r.rows.map(x=>[x[1],x[2]]),c:C.blue,dots:1},{p:r.rows.map(x=>[x[1],x[3]]),c:C.red,dots:1}],{xl:'obciążenie α = P/n',yl:'odsetek / m',y0:Math.min(0,...r.rows.map(x=>x[3])),y1:1,x0:0,vl:[0.138]});
+ plot($('c_ch2'),[{p:r.rows.map(x=>[x[1],x[4]]),c:C.blue,dots:1},{p:r.rows.map(x=>[x[1],x[5]]),c:C.mut,dash:1}],{xl:'obciążenie α = P/n',yl:'ułamek bitów',y0:0,x0:0,vl:[0.138]})}
+$('c_run').onclick=e=>runExp(e.currentTarget,expCap);
+$('c_copy').onclick=e=>R.cap&&copy(e.currentTarget,$('c_csv'),csv(CH,R.cap.rows));
+
+const BH=['P','szum q','odsetek odtworzonych','średnie m'];
+async function expBas(){const L=+$('b_L').value,n=L*L,Ps=nums($('b_P').value),tr=Math.max(1,+$('b_tr').value),thr=+$('b_thr').value,rl=ruleOf('b');
+ const qs=[];for(let q=0;q<=0.5001;q+=0.05)qs.push(+q.toFixed(2));const rows=[];let done=0;R.bas={rows,Ps};
+ out:for(const P of Ps)for(const q of qs){let ok=0,tot=0,ms=0;
+  for(let t=0;t<tr;t++){const pats=Array.from({length:P},()=>randPat(n)),We=train(pats,rl,n);
+   for(const x of pats){const s=corrupt(x,q);relax(We,n,s,30);const m=ov(s,x);ms+=m;tot++;if(m>=thr)ok++}
+   $('b_prog').value=++done/(Ps.length*qs.length*tr);await tick();if(abort)break out}
+  rows.push([P,q,ok/tot,ms/tot]);drawBas()}
+ table('b_tab',BH,rows)}
+function drawBas(){const r=R.bas;if(!r)return plot($('b_ch'),[]);const sc=SC();
+ plot($('b_ch'),r.Ps.map((P,k)=>({p:r.rows.filter(x=>x[0]===P).map(x=>[x[1]*100,x[2]]),c:sc[k%6],dots:1})),{xl:'szum q [%]',yl:'odsetek odtworzonych',x0:0,x1:50,y0:0,y1:1});
+ $('b_leg').innerHTML=r.Ps.map((P,k)=>`<span><i style="background:${sc[k%6]}"></i>P = ${P}</span>`).join('')}
+$('b_run').onclick=e=>runExp(e.currentTarget,expBas);
+$('b_copy').onclick=e=>R.bas&&copy(e.currentTarget,$('b_csv'),csv(BH,R.bas.rows));
+
+const FH=['k (nauczone)','odtwarzane','odsetek','najstarszy odtwarzany μ','średnie m'];
+async function expFg(){const L=+$('f_L').value,n=L*L,Pt=Math.max(2,+$('f_P').value),q=+$('f_q').value/100,thr=+$('f_thr').value,{rule,lam}=ruleOf('f');
+ const pats=Array.from({length:Pt},()=>randPat(n)),W=new Float64Array(n*n),M=[],rows=[];R.fg={M,rows,Pt,n,thr};
+ for(let k=0;k<Pt;k++){learnOne(W,pats[k],rule,lam,n);const row=[];let ok=0,old=null,ms=0;
+  for(let mu=0;mu<=k;mu++){const s=corrupt(pats[mu],q);relax(W,n,s,30);const m=ov(s,pats[mu]);row.push(m);ms+=m;if(m>=thr){ok++;if(old===null)old=mu+1}}
+  M.push(row);rows.push([k+1,ok,ok/(k+1),old===null?'—':old,ms/(k+1)]);$('f_prog').value=(k+1)/Pt;drawFg();await tick();if(abort)break}
+ table('f_tab',FH,rows)}
+function drawFg(){const r=R.fg,cv=$('f_hm');const{c}=fit(cv,true);c.setTransform(1,0,0,1,0,0);c.fillStyle=C.pane;c.fillRect(0,0,cv.width,cv.height);
+ if(!r){plot($('f_ch'),[]);return}const z=cv.width/r.Pt;
+ r.M.forEach((row,k)=>row.forEach((m,mu)=>{c.globalAlpha=1;c.fillStyle=m>=r.thr?C.blue:m>=0.5?C.blue:C.red;if(m<r.thr&&m>=0.5)c.globalAlpha=.35;c.fillRect(Math.floor(mu*z),Math.floor(k*z),Math.ceil(z),Math.ceil(z))}));c.globalAlpha=1;
+ plot($('f_ch'),[{p:r.rows.map(x=>[x[0],x[0]]),c:C.mut,dash:1,lw:1.5},{p:r.rows.map(x=>[x[0],x[1]]),c:C.blue,dots:1}],{xl:'liczba nauczonych wzorców k',yl:'liczba odtwarzanych',x0:0,x1:r.Pt,y0:0,vl:[0.138*r.n]})}
+$('f_run').onclick=e=>runExp(e.currentTarget,expFg);
+$('f_copy').onclick=e=>R.fg&&copy(e.currentTarget,$('f_csv'),csv(FH,R.fg.rows));
+$('f_copyM').onclick=e=>R.fg&&copy(e.currentTarget,$('f_csv'),csv(['k \\ μ',...Array.from({length:R.fg.Pt},(_,i)=>i+1)],R.fg.M.map((row,k)=>[k+1,...row])));
+
+const DH=['P','usunięte synapsy d','odsetek odtworzonych','średnie m'];
+async function expDm(){const L=+$('d_L').value,n=L*L,Ps=nums($('d_P').value),q=+$('d_q').value/100,tr=Math.max(1,+$('d_tr').value),thr=+$('d_thr').value,rl=ruleOf('d');
+ const ds=[0,.1,.2,.3,.4,.5,.6,.7,.8,.9],rows=[];let done=0;R.dm={rows,Ps};
+ out:for(const P of Ps)for(const d of ds){let ok=0,tot=0,ms=0;
+  for(let t=0;t<tr;t++){const pats=Array.from({length:P},()=>randPat(n)),We=applyMask(train(pats,rl,n),makeMask(n,d));
+   for(const x of pats){const s=corrupt(x,q);relax(We,n,s,30);const m=ov(s,x);ms+=m;tot++;if(m>=thr)ok++}
+   $('d_prog').value=++done/(Ps.length*ds.length*tr);await tick();if(abort)break out}
+  rows.push([P,d,ok/tot,ms/tot]);drawDm()}
+ table('d_tab',DH,rows)}
+function drawDm(){const r=R.dm;if(!r)return plot($('d_ch'),[]);const sc=SC();
+ plot($('d_ch'),r.Ps.map((P,k)=>({p:r.rows.filter(x=>x[0]===P).map(x=>[x[1]*100,x[2]]),c:sc[k%6],dots:1})),{xl:'usunięte synapsy [%]',yl:'odsetek odtworzonych',x0:0,x1:90,y0:0,y1:1});
+ $('d_leg').innerHTML=r.Ps.map((P,k)=>`<span><i style="background:${sc[k%6]}"></i>P = ${P}</span>`).join('')}
+$('d_run').onclick=e=>runExp(e.currentTarget,expDm);
+$('d_copy').onclick=e=>R.dm&&copy(e.currentTarget,$('d_csv'),csv(DH,R.dm.rows));
+function redrawExp(){if($('t-eksperymenty').hidden)return;drawCap();drawBas();drawFg();drawDm()}
+
+/* ---------- tabs, theme, resize ---------- */
+const TABS=['laboratorium','eksperymenty','zadania','teoria'];
+function route(){const h=location.hash.slice(1),t=TABS.includes(h)?h:'laboratorium';for(const x of TABS){$('t-'+x).hidden=x!==t;const a=document.querySelector(`nav a[href="#${x}"]`);if(x===t)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}drawAll();redrawExp()}
+addEventListener('hashchange',route);
+const redraw=()=>{cols();drawAll();redrawExp()};
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',redraw);
+const themeObs=new MutationObserver(redraw);themeObs.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+let rq=0;const resizeObs=new ResizeObserver(()=>{cancelAnimationFrame(rq);rq=requestAnimationFrame(()=>{drawAll();redrawExp()})});resizeObs.observe(document.body);
+
+/* ---------- start mid-use: A, B, C stored, noisy A loaded ---------- */
+init(10);
+for(const c of'ABC')S.pats.push(glyph(c,10));
+S.ed=glyph('D',10);
+retrain();
+S.s=corrupt(S.pats[0],0.25);resetDyn('wzorzec #1, szum 25%');
+renderLog();
+route();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
